@@ -9,10 +9,26 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-// GET all products
+// GET all products (supports optional ?search= query)
 app.get('/api/products', async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM products ORDER BY id DESC');
+    const search = (req.query.search || '').trim();
+
+    let sql = 'SELECT * FROM products';
+    let params = [];
+
+    if (search) {
+      const escapedSearch = search.replace(/[%_\\]/g, '\\$&');
+      const pattern = `%${escapedSearch}%`;
+
+      // Matches your actual table columns: name and description
+      sql += ' WHERE name LIKE ? OR description LIKE ?';
+      params = [pattern, pattern];
+    }
+
+    sql += ' ORDER BY id DESC LIMIT 100';
+
+    const [rows] = await pool.query(sql, params);
     res.json(rows);
   } catch (err) {
     console.error('Error fetching products:', err);
